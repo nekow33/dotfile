@@ -58,7 +58,9 @@ api.nvim_create_autocmd('FileType', {
     vim.opt_local.wrap = true
     vim.opt_local.linebreak = true
     vim.opt_local.list = false
-    if vim.bo.filetype ~= 'gitcommit' then
+    -- markdown 的 conceallevel/concealcursor 交给 render-markdown.nvim 管
+    -- （它会按渲染状态自己设），这里只给 org 兜底。
+    if vim.bo.filetype == 'org' then
       vim.opt_local.conceallevel = 2
       vim.opt_local.concealcursor = 'nc'
     end
@@ -81,8 +83,6 @@ local P = {
   fg_alt        = '#767876',
   green         = '#b5bd68',
   grey          = '#5a5b5a',
-  magenta       = '#c9b4cf',
-  md_bold       = '#dfdfdf',
   md_code_bg    = '#21242b',
   md_code_fg    = '#a9a1e1',
   md_h1         = '#51afef',
@@ -91,9 +91,6 @@ local P = {
   md_h4         = '#d19a66',
   md_h5         = '#56b6c2',
   md_h6         = '#e5c07b',
-  md_italic     = '#c8c8c8',
-  md_link       = '#51afef',
-  md_url        = '#56b6c2',
   modeline      = '#0f1011',
   orange        = '#de935f',
   red           = '#cc6666',
@@ -114,89 +111,57 @@ local HL = {
   { { 'CursorLineNr' }, 'yellow', '', 'bold' },
   { { 'Folded' }, 'grey', 'bg_alt', 'italic' },
   { { 'Visual', 'VisualNOS' }, 'fg', 'sel' },
-  { { 'MatchParen', 'CurSearch', 'EcJumpLabel' }, 'bg', 'orange', 'bold' },
+  { { 'MatchParen', 'CurSearch' }, 'bg', 'orange', 'bold' },
   { { 'Search' }, 'bg', 'yellow' },
   { { 'IncSearch' }, 'bg', 'orange' },
   { { 'QuickFixLine' }, '', 'bg_hi', 'bold' },
-  { { 'Directory', 'diffFile', 'Function', 'markdownIdDeclaration' }, 'blue', '' },
+  { { 'Directory', 'diffFile', 'Function' }, 'blue', '' },
   { { 'Title' }, 'blue', '', 'bold' },
-  { { 'Removed', 'Error', 'ErrorMsg', 'LspDiagSignErrorText' }, 'red', 'bg' },
+  { { 'Removed', 'Error', 'ErrorMsg' }, 'red', 'bg' },
   { { 'Added', 'Question', 'MoreMsg' }, 'green', 'bg' },
-  { { 'Changed', 'WarningMsg', 'LspDiagSignWarningText' }, 'yellow', 'bg' },
+  { { 'Changed', 'WarningMsg' }, 'yellow', 'bg' },
   { { 'PmenuShadow' }, 'bg', 'bg' },
   { { 'Underlined' }, 'blue', '', 'underline' },
   { { 'Conceal' }, 'faint', 'bg' },
   { { 'Ignore' }, '', '' },
-  { { 'Todo', 'EcModeCommand' }, 'bg', 'yellow', 'bold' },
-  { { 'SpellBad', 'LspDiagInlineError' }, '', '', 'undercurl', '#cc6666' },
+  { { 'Todo' }, 'bg', 'yellow', 'bold' },
+  { { 'SpellBad' }, '', '', 'undercurl', '#cc6666' },
   { { 'SpellCap' }, '', '', 'undercurl', '#de935f' },
   { { 'StatusLine', 'StatusLineTerm' }, 'fg', 'modeline' },
   { { 'StatusLineNC', 'StatusLineTermNC' }, 'base5', 'modeline' },
-  { { 'TabLine', 'EcPercent', 'PmenuExtra' }, 'grey', 'bg_alt' },
+  { { 'TabLine', 'PmenuExtra' }, 'grey', 'bg_alt' },
   { { 'TabLineFill', 'ToolbarLine', 'ColorColumn' }, '', 'bg_alt' },
   { { 'TabLineSel' }, 'fg', 'bg_hi', 'bold' },
-  { { 'EcModeNormal', 'PmenuSel' }, 'bg', 'blue', 'bold' },
-  { { 'EcModeInsert' }, 'bg', 'green', 'bold' },
-  { { 'EcModeVisual' }, 'bg', 'violet', 'bold' },
-  { { 'EcModeReplace' }, 'bg', 'red', 'bold' },
-  { { 'EcModeTerminal' }, 'bg', 'cyan', 'bold' },
-  { { 'EcModified', 'LspSigActiveParameter' }, 'orange', '', 'bold' },
-  { { 'EcReadOnly', 'diffRemoved', 'diffOldFile', 'Identifier', 'Tag' }, 'red', '' },
-  { { 'EcFileName', 'NormalFloat', 'ToolbarButton', 'Pmenu' }, 'fg', 'bg_alt' },
-  { { 'EcFileType', 'PmenuMatch', 'EcDiagInfo', 'PmenuKind', 'LspDiagVirtualTextInfo' }, 'cyan', 'bg_alt' },
-  { { 'EcPosition', 'EcDiagWarn', 'DiffChange', 'LspDiagVirtualTextWarning' }, 'yellow', 'bg_alt' },
-  { { 'EcEncoding', 'WinBarNC' }, 'base5', 'bg_alt' },
-  { { 'EcImState' }, 'violet', 'bg_alt', 'bold' },
+  { { 'PmenuSel' }, 'bg', 'blue', 'bold' },
+  { { 'diffRemoved', 'diffOldFile', 'Identifier', 'Tag' }, 'red', '' },
+  { { 'NormalFloat', 'ToolbarButton', 'Pmenu' }, 'fg', 'bg_alt' },
+  { { 'PmenuMatch', 'PmenuKind' }, 'cyan', 'bg_alt' },
+  { { 'DiffChange' }, 'yellow', 'bg_alt' },
+  { { 'WinBarNC' }, 'base5', 'bg_alt' },
   { { 'FloatBorder', 'PmenuBorder' }, 'base4', 'bg_alt' },
   { { 'FloatTitle' }, 'blue', 'bg_alt', 'bold' },
-  { { 'FloatFooter', 'ComplMatchIns', 'LspInlayHintsType', 'LspInlayHintsParam' }, 'faint', 'bg_alt' },
+  { { 'FloatFooter', 'ComplMatchIns' }, 'faint', 'bg_alt' },
   { { 'PmenuKindSel', 'PmenuExtraSel', 'WildMenu' }, 'bg', 'blue' },
   { { 'PmenuMatchSel' }, 'cyan', 'blue' },
   { { 'ModeMsg' }, 'fg', 'bg', 'bold' },
   { { 'WinBar' }, 'fg', 'bg_alt', 'bold' },
   { { 'Substitute' }, 'bg', 'red' },
-  { { 'EcLspProgress' }, 'yellow', 'bg_alt', 'bold' },
-  { { 'EcDiagError', 'DiffDelete', 'LspDiagVirtualTextError', 'debugBreakpoint' }, 'red', 'bg_alt' },
+  { { 'DiffDelete', 'debugBreakpoint' }, 'red', 'bg_alt' },
   { { 'PmenuSbar' }, '', 'base4' },
   { { 'PmenuThumb' }, '', 'grey' },
   { { 'DiffAdd' }, 'green', 'bg_alt' },
   { { 'DiffText' }, 'orange', 'bg_hi', 'bold' },
   { { 'diffAdded', 'diffNewFile', 'String', 'Character' }, 'green', '' },
   { { 'diffChanged', 'Type', 'StorageClass', 'Structure', 'Typedef' }, 'yellow', '' },
-  { { 'diffLine', 'Special', 'SpecialChar', 'markdownEscape', 'markdownId' }, 'cyan', '' },
+  { { 'diffLine', 'Special', 'SpecialChar' }, 'cyan', '' },
   { { 'diffIndexLine', 'Statement', 'Conditional', 'Repeat', 'Keyword', 'Exception', 'PreProc', 'Include', 'Define', 'Macro', 'PreCondit' }, 'violet', '' },
   { { 'diffSubname' }, 'grey', '' },
   { { 'fugitiveHeading' }, 'violet', '', 'bold' },
-  { { 'LspDiagSignInfoText' }, 'cyan', 'bg' },
-  { { 'LspDiagSignHintText' }, 'blue', 'bg' },
-  { { 'LspDiagInlineWarning' }, '', '', 'undercurl', '#f0c674' },
-  { { 'LspDiagInlineInfo' }, '', '', 'undercurl', '#8abeb7' },
-  { { 'LspDiagInlineHint' }, '', '', 'undercurl', '#81a2be' },
-  { { 'LspDiagVirtualTextHint' }, 'blue', 'bg_alt' },
-  { { 'LspTextRef', 'LspReadRef' }, '', 'sel' },
-  { { 'LspWriteRef' }, '', 'sel', 'underline' },
   { { 'Comment' }, 'grey', '', 'italic' },
   { { 'Constant', 'Number', 'Boolean', 'Float', 'Label', 'Debug' }, 'orange', '' },
   { { 'Operator', 'Delimiter' }, 'fg', '' },
   { { 'SpecialComment' }, 'doc', '' },
   { { 'rustDocComment' }, 'doc', '', 'italic' },
-  { { 'markdownCode' }, 'md_code_fg', 'md_code_bg' },
-  { { 'markdownCodeBlock' }, '', 'md_code_bg' },
-  { { 'markdownCodeDelimiter' }, 'faint', 'md_code_bg' },
-  { { 'markdownH1', 'htmlH1' }, 'md_h1', '', 'bold' },
-  { { 'markdownH2', 'htmlH2' }, 'md_h2', '', 'bold' },
-  { { 'markdownH3', 'htmlH3' }, 'md_h3', '', 'bold' },
-  { { 'markdownH4', 'htmlH4' }, 'md_h4', '', 'bold' },
-  { { 'markdownH5', 'htmlH5' }, 'md_h5', '', 'bold' },
-  { { 'markdownH6', 'htmlH6' }, 'md_h6', '', 'bold' },
-  { { 'markdownHeadingDelimiter', 'markdownHeadingRule', 'markdownLinkTextDelimiter', 'markdownLinkDelimiter', 'markdownRule', 'markdownBoldDelimiter', 'markdownItalicDelimiter', 'markdownH1Delimiter', 'markdownH2Delimiter', 'markdownH3Delimiter' }, 'faint', '' },
-  { { 'markdownBold' }, 'md_bold', '', 'bold' },
-  { { 'markdownItalic' }, 'md_italic', '', 'italic' },
-  { { 'markdownBoldItalic' }, 'md_bold', '', 'bold,italic' },
-  { { 'markdownLinkText' }, 'md_link', '' },
-  { { 'markdownUrl', 'markdownAutolink' }, 'md_url', '', 'underline' },
-  { { 'markdownListMarker', 'markdownOrderedListMarker' }, 'md_h3', '' },
-  { { 'markdownBlockquote' }, 'faint', '', 'italic' },
 }
 
 for _, d in ipairs(HL) do
@@ -211,6 +176,17 @@ for _, d in ipairs(HL) do
   if d[5] then spec.sp = d[5] end
   for _, name in ipairs(d[1]) do
     pcall(vim.api.nvim_set_hl, 0, name, spec)
+
+-- 代码块 / 行内代码底色（沿用原 vimrc 的 md_code_*）
+vim.api.nvim_set_hl(0, 'RenderMarkdownCode', { bg = P.md_code_bg })
+vim.api.nvim_set_hl(0, 'RenderMarkdownCodeInline', { fg = P.md_code_fg, bg = P.md_code_bg })
+
+-- LSP 相关：yegappan/lsp 时代的 Lsp* 组名在 Neovim 里对应这些
+vim.api.nvim_set_hl(0, 'LspReferenceText',  { bg = P.sel })
+vim.api.nvim_set_hl(0, 'LspReferenceRead',  { bg = P.sel })
+vim.api.nvim_set_hl(0, 'LspReferenceWrite', { bg = P.sel, underline = true })
+vim.api.nvim_set_hl(0, 'LspSignatureActiveParameter', { fg = P.orange, bold = true })
+vim.api.nvim_set_hl(0, 'LspInlayHint', { fg = P.faint, bg = P.bg_alt })
   end
 end
 
@@ -584,7 +560,9 @@ if has_mod('conform') then
 end
 ------------------------------------------------------------------ 插件层（第二批）
 -- fzf.vim → fzf-lua；dirvish → oil.nvim；floaterm → toggleterm；
--- easymotion → flash.nvim；oscyank + 自定义 EcClip* → Neovim 原生 clipboard
+-- easymotion → flash.nvim；oscyank + 自定义 EcClip* → Neovim 原生 clipboard；
+-- 手写 markdown 高亮 → render-markdown.nvim + tree-sitter
+-- 表格手工对齐 → table-nvim（离开插入模式时自动排版）
 
 -- 1) 剪贴板：接 WSL 的 Windows 剪贴板（替代 vim-oscyank 与整层 EcClip*）
 if vim.env.WSL_DISTRO_NAME then
@@ -605,9 +583,12 @@ if has_mod('fzf-lua') then
 end
 
 -- 3) oil.nvim
+-- default_file_explorer = true 很关键：oil 会据此把 netrw 关掉
+-- （vim.g.loaded_netrw / loaded_netrwPlugin = 1）并装 BufAdd 钩子接管目录 buffer。
+-- 设成 false 的话，`nvim .` / `:e 目录` 仍然是 netrw。
 if has_mod('oil') then
   require('oil').setup({
-    default_file_explorer = false,
+    default_file_explorer = true,
     view_options = { show_hidden = true },
     float = { padding = 2, max_width = 100, max_height = 30, border = 'rounded' },
     keymaps = { ['g?'] = { 'actions.show_help', mode = 'n', desc = '帮助' } },
@@ -629,7 +610,41 @@ if has_mod('flash') then
   require('flash').setup({ modes = { search = { enabled = true }, char = { enabled = true } } })
 end
 
--- 6) 插件键位：各 picker / 文件管理 / 终端 / 跳转的入口
+-- 6) render-markdown.nvim：markdown 的 in-buffer 渲染
+-- 依赖 tree-sitter 的 markdown / markdown_inline 解析器（Arch 的 neovim 包自带）
+-- 和 nvim-web-devicons。标题 1~6 级沿用原 vimrc 的六种颜色。
+if has_mod('render-markdown') then
+  local md_heading = { P.md_h1, P.md_h2, P.md_h3, P.md_h4, P.md_h5, P.md_h6 }
+  for i = 1, 6 do
+    -- 插件默认把 H1 链接到 @markup.heading.1（全部同级同色），这里按级别上色
+    vim.api.nvim_set_hl(0, 'RenderMarkdownH' .. i, { fg = md_heading[i], bold = true })
+    -- 默认背景链接到 DiffText/DiffAdd/DiffChange…（彩色底块太花），统一成低调底色
+    vim.api.nvim_set_hl(0, 'RenderMarkdownH' .. i .. 'Bg', { bg = P.bg_hi })
+  end
+  require('render-markdown').setup({
+    heading = { sign = false, width = 'block', left_pad = 1, right_pad = 1 },
+    code    = { sign = false, left_pad = 1, right_pad = 1 },
+    -- 表格/标题等「看起来不对齐」的主因：插件默认 concealcursor.rendered = ''
+    -- 表示光标所在行按原文显示。改成 n 后普通模式下光标行也按渲染结果显示
+    -- （表格始终对齐），插入模式仍然显示原文，方便编辑。
+    win_options = {
+      concealcursor = { default = vim.o.concealcursor, rendered = 'n' },
+    },
+  })
+end
+
+-- 7) table-nvim：markdown 表格自动对齐
+-- 它在离开插入模式时把光标所在的表格重新排版（列宽补齐、`|` 对齐）。
+-- 只保留自动格式化，关掉它自带的表格编辑键位：那些 <Tab>/<A-j>/<A-k>/<A-h>/<A-l>
+-- 会和全局的「<A-j>/<A-k> 上下移动行」和插入态「<Tab> 补全」冲突。
+if has_mod('table-nvim') then
+  require('table-nvim').setup({
+    mappings = false,              -- 不要它的键位，只要自动对齐
+    padd_column_separators = true, -- 单元格两侧留空格
+  })
+end
+
+-- 8) 插件键位：各 picker / 文件管理 / 终端 / 跳转的入口
 local function ec_plugin_overrides()
   local m = vim.keymap.set
   local function fz(name) return function() pcall(function() require('fzf-lua')[name]() end) end end
